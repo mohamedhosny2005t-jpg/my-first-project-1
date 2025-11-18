@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>osman للتوصيل الطلبات </title>
+<style>
+body{font-family:Tahoma,sans-serif;background:#e6f0ff;padding:20px;direction:rtl;margin:0}
+h2,h3,h4{margin:10px 0;color:#a04004}
+.container{max-width:800px;margin:20px auto;background:white;padding:30px;border-radius:15px;box-shadow:0 5px 25px rgba(0,0,0,0.2)}
+input,textarea{width:100%;padding:12px;margin:10px 0;border:1px solid #ccc;border-radius:10px;font-size:16px}
+button{width:100%;padding:14px;background:#3498db;color:white;border:none;border-radius:10px;font-size:18px;cursor:pointer;margin-top:10px;transition:0.3s}
+button:hover{background:#217ab8}
+.box{padding:15px;background:#f8f9fa;margin-top:15px;border-radius:10px;box-shadow:0 0 5px rgba(0,0,0,0.1)}
+.offerItem{background:#ffeaa7;padding:12px;margin:10px 0;border-radius:10px;font-weight:bold}
+#adminPanel input, #adminPanel button{width:90%;display:inline-block;margin-bottom:10px}
+#adminPanel h3{margin-top:0}
+#offersBox{margin-top:15px}
+.alert{position:fixed;top:20px;right:20px;background:#2ecc71;color:white;padding:15px;border-radius:10px;box-shadow:0 0 10px rgba(0,0,0,0.3);display:none;z-index:1000}
+img,video{max-width:100%;border-radius:10px;margin-top:5px}
+small{color:#555;font-size:12px}
+</style>
+</head>
+<body>
+
+<div class="alert" id="newOrderAlert">وصول طلب جديد!</div>
+
+<!-- ===== العميل ===== -->
+<div class="container" id="clientBox">      
+    <h1>مرحبا بكم في شركه عثمان للتوصيل الطلبات </h1>
+<h2>اتفضل اطلب يافندم</h2> <br> 
+
+<label>اسمك</label>
+<input id="name" placeholder="أدخل اسمك">
+<label>العنوان</label>
+<input id="address" placeholder="أدخل عنوانك">
+<label>رقم الموبايل</label>
+<input id="phone" placeholder="أدخل رقمك">
+<label>تفاصيل الطلب</label>
+<textarea id="order" placeholder="صف تفاصيل الطلب"></textarea>
+<button onclick="sendOrder()">إرسال الطلب</button>
+
+<h3>العروض الحالية</h3>
+<div id="offersBox"></div>
+</div>
+
+<!-- ===== لوحة عثمان ===== -->
+<div class="container" id="adminPanel">
+<h3>لوحة عثمان</h3>
+<label>كلمة السر</label>
+<input id="adminPass" type="password" placeholder="ادخل كلمة السر">
+<button onclick="adminLogin()">دخول</button>
+<button onclick="adminLogout()" style="background:#e74c3c;">تسجيل خروج</button>
+
+<!-- إضافة العروض (عثمان فقط) -->
+<h4>اضف عرض جديد</h4>
+<div id="addOfferBox" style="display:none;">
+    <input id="newOffer" placeholder="اسم العرض أو المنتج">
+    <input type="file" id="offerFile" accept="image/*,video/*">
+    <button onclick="addOffer()">إضافة العرض</button>
+</div>
+
+<h4>الطلبات</h4>
+<div id="ordersList"></div>
+</div>
+
+<script>
+// ===== إعدادات =====
+let osmanPhone = "01120737391";
+let adminPassword = "1234";
+
+// ===== إشعار وصول طلب جديد =====
+function showAlert(msg){
+ let alertBox = document.getElementById("newOrderAlert");
+ alertBox.innerText = msg;
+ alertBox.style.display = "block";
+ setTimeout(()=>{alertBox.style.display="none";},3000);
+}
+
+// ===== إرسال الطلب =====
+function sendOrder(){
+ let name = document.getElementById("name").value.trim();
+ let address = document.getElementById("address").value.trim();
+ let phone = document.getElementById("phone").value.trim();
+ let order = document.getElementById("order").value.trim();
+
+ if(!name || !address || !phone || !order){ alert("املأ كل الحقول"); return; }
+ if(!/^\d{10,11}$/.test(phone)){ alert("الرجاء إدخال رقم هاتف صحيح"); return; }
+
+ let data = JSON.parse(localStorage.getItem("orders") || "[]");
+ let duplicate = data.find(o=>o.name===name && o.phone===phone && o.order===order);
+ if(duplicate){ alert("الطلب موجود بالفعل!"); return; }
+
+ let timestamp = Date.now();
+ data.push({name,address,phone,order,status:"قيد التنفيذ",timestamp:timestamp,deliveredTime:null});
+ localStorage.setItem("orders", JSON.stringify(data));
+
+ // إرسال واتساب مباشرة
+ let msg = `اسم: ${name}%0aالعنوان: ${address}%0aرقم: ${phone}%0aالطلب: ${order}`;
+ window.open(`https://wa.me/2${osmanPhone}?text=${msg}`,'_blank');
+
+ showAlert("تم إرسال الطلب! عثمان سيقوم بالمتابعة.");
+
+ document.getElementById("name").value="";
+ document.getElementById("address").value="";
+ document.getElementById("phone").value="";
+ document.getElementById("order").value="";
+
+ if(localStorage.getItem("adminLogged") === "1"){ loadOrders(); }
+}
+
+// ===== تسجيل الدخول =====
+function adminLogin(){
+ let pass = document.getElementById("adminPass").value;
+ if(pass === adminPassword){
+   localStorage.setItem("adminLogged","1");
+   loadOrders();
+   loadOffers();
+   document.getElementById("addOfferBox").style.display = "block";
+   showAlert("تم تسجيل الدخول بنجاح!");
+ } else { alert("كلمة السر غلط!"); }
+}
+
+// ===== تسجيل الخروج =====
+function adminLogout(){
+ localStorage.removeItem("adminLogged");
+ document.getElementById("ordersList").innerHTML = "";
+ document.getElementById("addOfferBox").style.display = "none";
+ showAlert("تم تسجيل الخروج!");
+}
+
+// ===== عرض الطلبات =====
+function loadOrders(){
+ let data = JSON.parse(localStorage.getItem("orders") || "[]");
+ let now = Date.now();
+ data = data.filter(o => !o.deliveredTime || (now - o.deliveredTime < 15*60*1000));
+ localStorage.setItem("orders", JSON.stringify(data));
+
+ let html = "";
+ data.forEach((o,i)=>{
+   let addedTime = new Date(o.timestamp).toLocaleString();
+   let delivered = o.deliveredTime ? new Date(o.deliveredTime).toLocaleString() : "";
+   html += `<div class="box">
+<b>اسم:</b> ${o.name}<br>
+<b>عنوان:</b> ${o.address}<br>
+<b>رقم:</b> ${o.phone}<br>
+<b>الطلب:</b> ${o.order}<br>
+<b>تاريخ الطلب:</b> <small>${addedTime}</small><br>
+<b>الحالة:</b> ${o.status}<br>`;
+   if(o.status==="تم التسليم"){
+       html += `<b>وقت التسليم:</b> <small>${delivered}</small><br><i>سيتم حذف الطلب بعد ربع ساعة</i><br>`;
+   }
+   html += `<button onclick="markDone(${i})">تم التسليم</button></div>`;
+ });
+ document.getElementById("ordersList").innerHTML = html;
+}
+
+function markDone(i){
+ let data = JSON.parse(localStorage.getItem("orders"));
+ data[i].status = "تم التسليم";
+ data[i].deliveredTime = Date.now();
+ localStorage.setItem("orders", JSON.stringify(data));
+ loadOrders();
+}
+
+// ===== العروض =====
+function loadOffers(){
+ let offers = JSON.parse(localStorage.getItem("offers") || "[]");
+ let now = Date.now();
+ // حذف العروض القديمة 24 ساعة
+ offers = offers.filter(o => now - o.timestamp < 24*60*60*1000);
+ localStorage.setItem("offers", JSON.stringify(offers));
+
+ let html = "";
+ offers.forEach((o)=>{
+   let addedTime = new Date(o.timestamp).toLocaleString();
+   html += `<div class="offerItem">
+<b>${o.name}</b><br>`;
+   if(o.file){
+     if(o.type.startsWith("image")) html += `<img src="${o.file}">`;
+     if(o.type.startsWith("video")) html += `<video controls src="${o.file}"></video>`;
+   }
+   html += `<br><small>تاريخ الإضافة: ${addedTime}</small></div>`;
+ });
+ document.getElementById("offersBox").innerHTML = html;
+}
+
+// ===== إضافة عروض عثمان فقط =====
+function addOffer(){
+ if(localStorage.getItem("adminLogged") !== "1"){
+   alert("فقط عثمان يمكنه إضافة العروض");
+   return;
+ }
+
+ let offerName = document.getElementById("newOffer").value.trim();
+ let fileInput = document.getElementById("offerFile");
+ let file = fileInput.files[0];
+
+ if(!offerName){ alert("اكتب اسم العرض"); return; }
+
+ let reader = new FileReader();
+ reader.onload = function(e){
+   let fileData = file ? e.target.result : null;
+   let type = file ? file.type : null;
+   let offers = JSON.parse(localStorage.getItem("offers") || "[]");
+   offers.push({name:offerName,file:fileData,type:type,timestamp:Date.now()});
+   localStorage.setItem("offers", JSON.stringify(offers));
+   document.getElementById("newOffer").value="";
+   fileInput.value="";
+   loadOffers();
+ };
+ if(file) reader.readAsDataURL(file);
+ else reader.onload();
+}
+
+// ===== تحديث دوري =====
+setInterval(()=>{
+  if(localStorage.getItem("adminLogged")==="1"){ loadOrders(); }
+  loadOffers();
+}, 60000);
+</script>
+</body>
+</html>
+
+
+
+
+
